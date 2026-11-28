@@ -17,7 +17,14 @@ def guardar(ruta, incidencias) -> None:
     propio gestor. Si la carpeta no existe, se crea. Registra con
     ``logger.info`` cuántas se han guardado.
     """
-    raise NotImplementedError
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    filas = [incidencia.a_fila() for incidencia in incidencias]
+    with open(ruta, "w", encoding="utf-8", newline="") as fichero:
+        escritor = csv.DictWriter(fichero, fieldnames=CAMPOS)
+        escritor.writeheader()
+        escritor.writerows(filas)
+    logger.info("Guardadas %d incidencias en %s", len(filas), ruta)
 
 
 def cargar(ruta) -> list[Incidencia]:
@@ -28,4 +35,16 @@ def cargar(ruta) -> list[Incidencia]:
     "Línea N: <motivo>" si alguna fila no es válida, encadenando el
     ``DatosNoValidos`` original. La cabecera es la línea 1.
     """
-    raise NotImplementedError
+    incidencias = []
+    try:
+        with open(ruta, encoding="utf-8", newline="") as fichero:
+            for numero, fila in enumerate(csv.DictReader(fichero), start=2):
+                try:
+                    incidencias.append(Incidencia.desde_fila(fila))
+                except DatosNoValidos as error:
+                    raise ErrorDeAlmacen(f"Línea {numero}: {error}") from error
+    except FileNotFoundError:
+        logger.info("No existe %s: se empieza sin incidencias", ruta)
+        return []
+    logger.info("Cargadas %d incidencias de %s", len(incidencias), ruta)
+    return incidencias

@@ -16,12 +16,13 @@ def cargar_en_bruto(ruta: str | Path) -> pd.DataFrame:
 
     Las celdas vacías quedan como valores ausentes.
     """
-    raise NotImplementedError
+    return pd.read_csv(ruta, encoding="utf-8", dtype=str)
 
 
 def contar_ausentes(df: pd.DataFrame) -> dict[str, int]:
     """Devuelve cuántos valores ausentes tiene cada columna. Solo las que tienen alguno."""
-    raise NotImplementedError
+    ausentes = df.isna().sum()
+    return {columna: int(n) for columna, n in ausentes.items() if n > 0}
 
 
 def normalizar_texto(df: pd.DataFrame, columnas: list[str] = COLUMNAS_TEXTO) -> pd.DataFrame:
@@ -29,7 +30,10 @@ def normalizar_texto(df: pd.DataFrame, columnas: list[str] = COLUMNAS_TEXTO) -> 
 
     "  ada " y "ADA" pasan a ser "Ada". Los valores ausentes siguen ausentes.
     """
-    raise NotImplementedError
+    limpio = df.copy()
+    for columna in columnas:
+        limpio[columna] = limpio[columna].str.strip().str.capitalize()
+    return limpio
 
 
 def convertir_tipos(df: pd.DataFrame) -> pd.DataFrame:
@@ -39,12 +43,16 @@ def convertir_tipos(df: pd.DataFrame) -> pd.DataFrame:
     - ``unidades``: número. Lo que no es un número queda ausente.
     - ``precio``: número. Admite coma decimal: "29,5" es 29.5.
     """
-    raise NotImplementedError
+    limpio = df.copy()
+    limpio["fecha"] = pd.to_datetime(limpio["fecha"], format="%Y-%m-%d", errors="coerce")
+    limpio["unidades"] = pd.to_numeric(limpio["unidades"], errors="coerce")
+    limpio["precio"] = pd.to_numeric(limpio["precio"].str.replace(",", "."), errors="coerce")
+    return limpio
 
 
 def quitar_duplicados(df: pd.DataFrame) -> pd.DataFrame:
     """Devuelve el DataFrame sin filas repetidas. Se conserva la primera de cada grupo."""
-    raise NotImplementedError
+    return df.drop_duplicates()
 
 
 def rellenar_region(df: pd.DataFrame, valor: str = "Sin región") -> pd.DataFrame:
@@ -65,4 +73,10 @@ def limpiar(df: pd.DataFrame) -> pd.DataFrame:
        y las que tienen unidades o precio menores o iguales que cero.
     6. Dejar ``unidades`` como entero y renumerar el índice desde 0.
     """
-    raise NotImplementedError
+    limpio = normalizar_texto(df)
+    limpio = quitar_duplicados(limpio)
+    limpio = convertir_tipos(limpio)
+    limpio = rellenar_region(limpio)
+    limpio = limpio.dropna(subset=["fecha", "vendedor", "unidades", "precio"])
+    limpio = limpio[(limpio["unidades"] > 0) & (limpio["precio"] > 0)]
+    return limpio.astype({"unidades": int}).reset_index(drop=True)

@@ -9,7 +9,7 @@ import pandas as pd
 
 def importe_por(df: pd.DataFrame, columna: str) -> pd.Series:
     """Devuelve el importe total por cada valor de ``columna``, de mayor a menor."""
-    raise NotImplementedError
+    return df.groupby(columna)["importe"].sum().sort_values(ascending=False)
 
 
 def cuota(df: pd.DataFrame, columna: str) -> pd.Series:
@@ -17,9 +17,19 @@ def cuota(df: pd.DataFrame, columna: str) -> pd.Series:
 
     De mayor a menor y redondeado a un decimal. La suma es 100, salvo redondeo.
     """
-    raise NotImplementedError
+    totales = importe_por(df, columna)
+    return (totales / totales.sum() * 100).round(1)
 
 
+def resumen_por_vendedor(df: pd.DataFrame) -> pd.DataFrame:
+cuota()
+resumen_por_vendedor()
+importe_mensual()
+tabla_region_categoria()
+producto_estrella()
+con_objetivos()
+python
+Copiar
 def resumen_por_vendedor(df: pd.DataFrame) -> pd.DataFrame:
     """Devuelve una fila por vendedor con las columnas ventas, unidades, importe y ticket_medio.
 
@@ -30,12 +40,20 @@ def resumen_por_vendedor(df: pd.DataFrame) -> pd.DataFrame:
 
     El índice es el vendedor y las filas van de mayor a menor importe.
     """
-    raise NotImplementedError
+    resumen = df.groupby("vendedor").agg(
+        ventas=("importe", "count"),
+        unidades=("unidades", "sum"),
+        importe=("importe", "sum"),
+        ticket_medio=("importe", "mean"),
+    )
+    resumen["ticket_medio"] = resumen["ticket_medio"].round(2)
+    return resumen.sort_values("importe", ascending=False)
 
 
 def importe_mensual(df: pd.DataFrame) -> pd.Series:
     """Devuelve el importe total de cada mes. El índice es el mes como texto "AAAA-MM", en orden."""
-    raise NotImplementedError
+    meses = df["fecha"].dt.strftime("%Y-%m").rename("mes")
+    return df.groupby(meses)["importe"].sum()
 
 
 def tabla_region_categoria(df: pd.DataFrame) -> pd.DataFrame:
@@ -43,7 +61,7 @@ def tabla_region_categoria(df: pd.DataFrame) -> pd.DataFrame:
 
     Las combinaciones sin ventas valen 0.
     """
-    raise NotImplementedError
+    return df.pivot_table(index="region", columns="categoria", values="importe", aggfunc="sum", fill_value=0)
 
 
 def producto_estrella(df: pd.DataFrame) -> pd.Series:
@@ -51,7 +69,8 @@ def producto_estrella(df: pd.DataFrame) -> pd.Series:
 
     El índice es la categoría y el valor el nombre del producto.
     """
-    raise NotImplementedError
+    unidades = df.groupby(["categoria", "producto"])["unidades"].sum()
+    return unidades.groupby("categoria").idxmax().map(lambda clave: clave[1]).rename("producto")
 
 
 def con_objetivos(resumen: pd.DataFrame, objetivos: pd.DataFrame) -> pd.DataFrame:
@@ -65,4 +84,7 @@ def con_objetivos(resumen: pd.DataFrame, objetivos: pd.DataFrame) -> pd.DataFram
     - ``cumplimiento``: importe entre objetivo, en porcentaje con un decimal.
     - ``cumplido``: ``True`` si el importe alcanza el objetivo.
     """
-    raise NotImplementedError
+    combinado = resumen.merge(objetivos.set_index("vendedor"), how="left", left_index=True, right_index=True)
+    combinado["cumplimiento"] = (combinado["importe"] / combinado["objetivo"] * 100).round(1)
+    combinado["cumplido"] = combinado["importe"] >= combinado["objetivo"]
+    return combinado

@@ -20,7 +20,7 @@ COLUMNAS_TEXTO = ["vendedor", "region", "producto", "categoria"]
 
 def cargar(ruta: str | Path) -> pd.DataFrame:
     """Lee el CSV de ventas con todas las columnas como texto."""
-    raise NotImplementedError
+    return pd.read_csv(ruta, encoding="utf-8", dtype=str)
 
 
 def preparar(df: pd.DataFrame) -> pd.DataFrame:
@@ -40,7 +40,20 @@ def preparar(df: pd.DataFrame) -> pd.DataFrame:
 
     No modifica el DataFrame recibido.
     """
-    raise NotImplementedError
+    limpio = df.copy()
+    for columna in COLUMNAS_TEXTO:
+        limpio[columna] = limpio[columna].str.strip().str.capitalize()
+    limpio = limpio.drop_duplicates()
+    limpio["fecha"] = pd.to_datetime(limpio["fecha"], format="%Y-%m-%d", errors="coerce")
+    limpio["unidades"] = pd.to_numeric(limpio["unidades"], errors="coerce")
+    limpio["precio"] = pd.to_numeric(limpio["precio"].str.replace(",", "."), errors="coerce")
+    limpio["region"] = limpio["region"].fillna("Sin región")
+    limpio = limpio.dropna(subset=["fecha", "vendedor", "unidades", "precio"])
+    limpio = limpio[(limpio["unidades"] > 0) & (limpio["precio"] > 0)]
+    limpio = limpio.astype({"unidades": int})
+    limpio["importe"] = limpio["unidades"] * limpio["precio"]
+    limpio["mes"] = limpio["fecha"].dt.strftime("%Y-%m")
+    return limpio.sort_values("fecha", kind="stable").reset_index(drop=True)
 
 
 def indicadores(df: pd.DataFrame) -> dict:
@@ -55,7 +68,14 @@ def indicadores(df: pd.DataFrame) -> dict:
     - "mejor_mes": el mes "AAAA-MM" de mayor importe total.
     - "producto_mas_vendido": el de más unidades.
     """
-    raise NotImplementedError
+    return {
+        "ventas": len(df),
+        "importe_total": round(float(df["importe"].sum()), 2),
+        "ticket_medio": round(float(df["importe"].mean()), 2),
+        "mejor_vendedor": df.groupby("vendedor")["importe"].sum().idxmax(),
+        "mejor_mes": df.groupby("mes")["importe"].sum().idxmax(),
+        "producto_mas_vendido": df.groupby("producto")["unidades"].sum().idxmax(),
+    }
 
 
 def ranking_vendedores(df: pd.DataFrame, objetivos: pd.DataFrame) -> pd.DataFrame:
@@ -68,7 +88,18 @@ def ranking_vendedores(df: pd.DataFrame, objetivos: pd.DataFrame) -> pd.DataFram
 
     ``objetivos`` tiene las columnas vendedor y objetivo.
     """
-    raise NotImplementedError
+    ranking = (
+        df.groupby("vendedor")
+        .agg(ventas=("importe", "count"), importe=("importe", "sum"))
+        .reset_index()
+        .merge(objetivos, on="vendedor", how="left")
+        .sort_values("importe", ascending=False)
+        .reset_index(drop=True)
+    )
+    ranking["importe"] = ranking["importe"].round(2)
+    ranking["cumplimiento"] = (ranking["importe"] / ranking["objetivo"] * 100).round(1)
+    ranking["cumplido"] = ranking["importe"] >= ranking["objetivo"]
+    return ranking
 
 
 def evolucion_mensual(df: pd.DataFrame) -> pd.DataFrame:
@@ -78,7 +109,9 @@ def evolucion_mensual(df: pd.DataFrame) -> pd.DataFrame:
     porcentaje respecto al mes anterior, con un decimal; en el primer mes es
     un valor ausente. El índice va de 0 en adelante.
     """
-    raise NotImplementedError
+    mensual = df.groupby("mes")["importe"].sum().round(2).reset_index()
+    mensual["variacion"] = (mensual["importe"].pct_change() * 100).round(1)
+    return mensual
 
 
 def generar_graficos(df: pd.DataFrame, carpeta: str | Path) -> list[Path]:
@@ -90,7 +123,33 @@ def generar_graficos(df: pd.DataFrame, carpeta: str | Path) -> list[Path]:
     Crea la carpeta si no existe. Cada gráfico lleva título y etiqueta en el
     eje Y. Las figuras se cierran después de guardarlas.
     """
-    raise NotImplementedError
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    rutas = []
+
+    por_vendedor = df.groupby("vendedor")["importe"].sum().sort_values(ascending=False)
+    figura, ejes = plt.subplots(figsize=(8, 4.5))
+    ejes.bar(por_vendedor.index, por_vendedor.values, color="#2b6cb0")
+    ejes.set_title("Importe por vendedor")
+    ejes.set_ylabel("Importe (€)")
+    figura.tight_layout()
+    rutas.append(carpeta / "importe_por_vendedor.png")
+    figura.savefig(rutas[-1], dpi=150)
+    plt.close(figura)
+
+    mensual = df.groupby("mes")["importe"].sum()
+    figura, ejes = plt.subplots(figsize=(8, 4.5))
+    ejes.plot(mensual.index, mensual.values, marker="o", color="#2b6cb0")
+    ejes.set_title("Evolución mensual")
+    ejes.set_ylabel("Importe (€)")
+    ejes.grid(True, alpha=0.3)
+    ejes.tick_params(axis="x", rotation=45)
+    figura.tight_layout()
+    rutas.append(carpeta / "evolucion_mensual.png")
+    figura.savefig(rutas[-1], dpi=150)
+    plt.close(figura)
+
+    return rutas
 
 
 def exportar(tabla: pd.DataFrame, ruta: str | Path) -> None:

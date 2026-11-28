@@ -15,4 +15,26 @@ atributo ``identificador`` y su mensaje es "No existe la incidencia 7".
 ``actual`` y ``nuevo`` y su mensaje es "No se puede pasar de cerrada a abierta".
 """
 
-# TODO: define aquí las cinco excepciones
+class ErrorDeIncidencias(Exception):
+    """Base de todos los errores de la aplicación."""
+
+class DatosNoValidos(ErrorDeIncidencias):
+    """Un dato de una incidencia no es válido."""
+
+class IncidenciaNoEncontrada(ErrorDeIncidencias):
+    """No existe una incidencia con ese identificador."""
+
+    def __init__(self, identificador):  
+        self.identificador = identificador
+        super().__init__(f"No existe la incidencia {identificador}")
+
+class TransicionNoValida(ErrorDeIncidencias):
+    """El cambio de estado no está permitido."""
+
+    def __init__(self, actual, nuevo):
+        self.actual = actual
+        self.nuevo = nuevo
+        super().__init__(f"No se puede pasar de {actual} a {nuevo}")
+
+class ErrorDeAlmacen(ErrorDeIncidencias):
+    """El fichero de datos no se puede leer."""

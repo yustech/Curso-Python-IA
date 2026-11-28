@@ -1,4 +1,4 @@
-"""Módulo 8 - Proyecto final: gestor de incidencias.
+"""Módulo 8 - Proyecto final: gestor de incidencias. SOLUCIÓN DE REFERENCIA.
 
 Paquete con la lógica de la aplicación:
 
@@ -10,4 +10,25 @@ Paquete con la lógica de la aplicación:
     analisis.py      análisis del conjunto con pandas
 """
 
-# TODO: reexporta aquí lo que quieras ofrecer desde el paquete (opcional)
+
+from .excepciones import (
+    DatosNoValidos,
+    ErrorDeAlmacen,
+    ErrorDeIncidencias,
+    IncidenciaNoEncontrada,
+    TransicionNoValida,
+)
+from .gestor import GestorIncidencias
+from .modelos import ESTADOS, PRIORIDADES, Incidencia
+
+__all__ = [
+    "ESTADOS",
+    "PRIORIDADES",
+    "DatosNoValidos",
+    "ErrorDeAlmacen",
+    "ErrorDeIncidencias",
+    "GestorIncidencias",
+    "Incidencia",
+    "IncidenciaNoEncontrada",
+    "TransicionNoValida",
+]
